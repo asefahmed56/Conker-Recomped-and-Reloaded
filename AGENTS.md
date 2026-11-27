@@ -8,6 +8,13 @@ The `live-and-recompiled` submodule has its own `AGENTS.md` file. Obey that file
 1. Do not commit game files. This repository contains no part of the game.
 2. Build the launcher before each commit. Do not commit code that does not compile.
 
+## Upstream repositories
+
+1. Do all work in the forks under `asefahmed56`.
+2. Do not push, open pull requests, comment or make other changes in an upstream repository, for example `Mabec-games`.
+3. You can read an upstream repository and fetch from it.
+4. Keep pushes to the upstream remote disabled in local clones.
+
 ## Commit messages
 
 Use [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/).
