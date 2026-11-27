@@ -1,3 +1,10 @@
+> [!NOTE]
+> **Modified version.** This is a fork of
+> [Mabec-games/Conker-Recomped-and-Reloaded](https://github.com/Mabec-games/Conker-Recomped-and-Reloaded), changed
+> from 27 November 2026 toward a native Apple Silicon (macOS arm64) build; see [docs/macos-port.md](docs/macos-port.md).
+> Its `live-and-recompiled` submodule follows the fork's `macos-arm64` branch. Licensed, like the original, under the
+> GNU GPL v3 (see [LICENSE](LICENSE)); every change is in this repository's git history.
+
 <h3 align="center">Mabec Games presents</h3>
 
 <p align="center">

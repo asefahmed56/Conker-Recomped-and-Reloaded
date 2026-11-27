@@ -1,0 +1,86 @@
+# macOS arm64 port plan
+
+Target: native `aarch64-macos` on Apple Silicon (developed on an M3 Pro: 6P + 6E cores, 18-core GPU, 150 GB/s).
+Estimate: 2–3 focused weeks; first boot to the main menu in about 4–6 days. Nothing here is built or measured yet.
+
+Paths below are in `live-and-recompiled/` unless they start with `src/` of the launcher.
+
+## Status (27 November 2026)
+
+Mabec-games already had a `macos` branch of live-and-recompiled. The fork's `macos-arm64` branch is that branch with
+`launcher` merged in, plus the fixes below. On this M3 Pro, `xbe_recomp`, `xbe_symbols`, Setup and the game's host
+library (runtime, hooks, ImGui) build natively for arm64 with Apple clang. Recompiling and linking the game itself
+needs the disc.
+
+| Item | State | Where it was done |
+|---|---|---|
+| 1.1 toolchain | Done another way: Apple clang and ld64 (`-force_load`), not Zig | `macos` branch, `cmake/XbeRecomp.cmake` |
+| 1.2 Linux-only calls | Done: `shm_open`, `pthread_setname_np`, `crash_posix`, CPU name; `/proc/self/exe` → `_NSGetExecutablePath` | `macos` branch; the `/proc` part in `macos-arm64` |
+| 1.3 16 KB pages | Done: on big pages the guest space is mapped read-write up front, Decommit zeroes | `macos` branch, `kernel/memory.cpp` |
+| 1.4 SSE | Done: scalar fallback in `interp.cpp`, `memcmp` in `render_thread.cpp`, `core/mem.cpp` is Windows-only | `macos` branch |
+| 1.5 point sprites | Done: points drawn as quads from the vertex stage | `macos` branch, `gpu/vertex.cpp`, `gpu/shaders.cpp` |
+| 3.1 QoS | Done: game threads and the render thread at `QOS_CLASS_USER_INTERACTIVE` | `macos-arm64` |
+| Bug | Fixed: `Ticks()` called itself on x86, so `XBE_PERF` recursed forever on Linux and Windows | `macos-arm64` |
+
+Still open: the game's own link and run (needs the disc), Setup still named `setup-linux` on macOS (4.1), and
+sections 2, 3.2–3.3 and 4. Mabec-games' `tools/macos-test.sh` is the disc-to-game test for when an `.iso` is ready.
+
+## 1. Build the game for macOS
+
+| # | Work | Where | Effort |
+|---|---|---|---|
+| 1.1 | `cmake/zig-macos.cmake`: `-target aarch64-macos -mcpu=apple_m3`, macOS SDK as sysroot for SDL's frameworks | `cmake/zig-glibc.cmake` is the model | 0.5–1 day |
+| 1.2 | Linux-only calls: `memfd_create` → `shm_open` + `shm_unlink`; `/proc/self/exe` (4 sites) → `_NSGetExecutablePath`; `pthread_setname_np(name)` takes one argument; `crash_posix.cpp` register names | `runtime/kernel/memory.cpp:66`, `runtime/app/main_sdl.cpp:316`, `runtime/kernel/boot.cpp:207`, `setup/main.cpp:132`, `conker/game/stickwatch.cpp:156` | ~1 day |
+| 1.3 | Guest space: drop the `0x100000000` mmap hint (the main binary loads there on arm64); round commits and protections to 16 KB host pages | `runtime/kernel/memory.cpp`, `runtime/kernel/memory.h:6` | 0.5–1 day |
+| 1.4 | SSE intrinsics (~25 calls): `sse2neon` or scalar fallbacks | `runtime/core/mem.cpp`, `runtime/gpu/interp.cpp`, `runtime/gpu/render_thread.cpp` | ~2 hours |
+| 1.5 | MoltenVK has no geometry shaders: expand point sprites into quads in the vertex stage, drop the `geometryShader` requirement | `runtime/gpu/shaders.cpp:1136`, `runtime/gpu/vulkan.cpp:1627` | 1–3 days, plus 2–5 days of visual fixes |
+
+## 2. Threads: one guest thread at a time (single-core mode)
+
+The Xbox had one CPU core. The port runs guest threads in parallel, and the game's plain loads and stores rely on
+x86's strict ordering (TSO), which ARM doesn't give. LOCK-prefixed instructions are already `__atomic` SEQ_CST, and
+dispatch level is already a lock (`runtime/kernel/xboxkrnl.cpp:218`). Lock-free handoffs written with plain `mov`
+remain a risk.
+
+Plan: a build switch (`XBE_SINGLE_CORE`, on by default for arm64) that runs guest code under one global lock, as the
+Xbox's single core did. One M3 P-core is far faster than the Xbox's 733 MHz Pentium III, and the game's logic is
+mostly serial, so little speed is lost.
+
+| # | Work | Where |
+|---|---|---|
+| 2.1 | The guest lock: taken when a guest thread starts (`pthread_create` lambda), released when it exits. Build it from a C++20 `std::atomic<uint32_t>` with `wait` / `notify_one`, not `std::mutex`: macOS's default pthread mutex is slow at the frequent handoffs 2.3 causes | `runtime/kernel/threads.cpp:114` |
+| 2.2 | Release around every host-side block: `WaitFor`'s `g_cv.wait_for`, sleeps, file and network waits, the D3D and DirectSound waits | `runtime/kernel/objects.cpp:190`, `kernel/files.cpp`, `xdk/xnet.cpp`, `xdk/d3d8.cpp`, `xdk/dsound.cpp` |
+| 2.3 | Preemption: a guest spin loop that never calls the kernel would hold the lock forever (the Xbox's timer interrupt let other threads in). Have the recompiler emit a yield at `PAUSE` (now a no-op) and a countdown at loop back-edges that yields every N iterations | `recomp/codegen_int.cpp:82` |
+| 2.4 | A watchdog log line when one thread holds the lock for more than ~100 ms, to find missed release points | `runtime/kernel/threads.cpp` |
+| 2.5 | Test: the headless harness (`src/harness/`) plays a scripted run to the same frame with the switch on and off, and the frames must match | `harness/pad_script.cpp` |
+
+Risk: a missed release point deadlocks the game. 2.4 and 2.5 exist to catch that.
+Effort: ~1 day for 2.1–2.2, ~1 day for 2.3–2.5.
+
+## 3. Apple Silicon tuning (after it runs)
+
+| # | Work | Where | Effort |
+|---|---|---|---|
+| 3.1 | QoS: `pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0)` on the game, render and audio threads, so macOS keeps them on P-cores | next to `runtime/gpu/draw.cpp:92` (the Windows-only priority) | ~1 hour |
+| 3.2 | Tile memory: every render pass loads and stores every attachment; use `CLEAR` / `DONT_CARE` where the game never reads a target back | `runtime/gpu/vulkan.cpp:2238` | 1–2 days, optional |
+| 3.3 | Unified memory: zero-copy guest memory to the GPU (`VK_EXT_external_memory_host`), if MoltenVK supports it | `runtime/gpu/` | later |
+
+## 4. Launcher and packaging
+
+| # | Work | Where | Effort |
+|---|---|---|---|
+| 4.1 | `Q_OS_MACOS` branches: setup tool name, Zig archive name, URL, SHA-256 and size for `aarch64-macos` | `src/install.cpp:40-118`, `src/paths.cpp`, `src/keys.cpp`, `src/main.cpp` | ~0.5 day |
+| 4.2 | App Translocation: a quarantined `.app` runs from a random read-only path, which breaks "everything next to the launcher"; keep the data folder beside the `.app` or tell the player to clear the quarantine flag | `src/paths.cpp` | ~0.5 day |
+| 4.3 | `tools/make-macos.sh`: `.app` bundle with Qt (`macdeployqt`), the kit, Zig and licences, ad-hoc codesigned | `tools/` | ~1 day |
+| 4.4 | CI: a `macos-14` arm64 job for the launcher smoke test | `.github/workflows/build.yml` | ~0.5 day |
+
+## Fallback: Rosetta
+
+An `x86_64-macos` build under Rosetta 2 skips 1.4 and section 2 (Rosetta keeps x86 ordering), for about 1 week of work.
+Apple has said Rosetta's general availability winds down after macOS 27, so this is a stepping stone, not the target.
+
+## Unchecked
+
+- Whether MoltenVK exposes mesh shaders or `VK_EXT_external_memory_host`.
+- Whether upstream `giacomozama/live-and-recompiled` already has macOS work.
+- Building a kit needs the game's `default.xbe` from your own disc.
