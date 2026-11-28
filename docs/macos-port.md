@@ -44,8 +44,8 @@ needs the disc.
 
 ### Background pipeline builds (27 November 2026)
 
-The setting `async_pipelines = true` in `settings.toml` builds new pipelines on worker threads. It is off by
-default. On two new levels, the render thread waited 2627 ms with it off and 0 ms with it on. A new object can be
+The setting `async_pipelines` builds new pipelines on worker threads. It is on by default since the eight-level
+test; set `async_pipelines = false` in `settings.toml` to build on the render thread again. On two new levels, the render thread waited 2627 ms with it off and 0 ms with it on. A new object can be
 missing for a few frames the first time it appears.
 
 A 6.5-minute play test in a new level (the haunted house) with the setting on: the render thread waited 0 ms for
@@ -124,7 +124,10 @@ level after it loads:
 | 170 | HauntedHouse | 59.9 | 57.4 | 1 | 0 |
 
 Each game ran to the end, with a moving picture and a correct capture. The low seconds in the two new levels are
-first-time pipeline builds (15 and 31) on the render thread; `async_pipelines = true` removes these stops.
+first-time pipeline builds (15 and 31) on the render thread.
+
+After this test, `async_pipelines` became the default. With no `settings.toml`, a new level (DogFishNursery,
+checkpoint 80) built 29 pipelines in the background and none on the render thread. Its lowest second was 53.3 FPS.
 
 A warp straight to the multiplayer front end (level 70) loads and draws, but skips the menu steps that set up its
 controls, so it does not answer input. On a keyboard, the multiplayer screens from the main menu take Space for A,
