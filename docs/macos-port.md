@@ -107,6 +107,29 @@ Not done: yields at loop back-edges (2.3), because no hang showed without them, 
 headless harness (2.5), which builds only on Linux. If a player reports a rare hang or crash on a Mac, ask them
 to try `single_core = true`. If it fixes the problem, consider it as the default on ARM.
 
+### Eight-level test with default settings (27 November 2026)
+
+The build with all of the above, at its default settings (single core and background builds off), 30 s on each
+level after it loads:
+
+| Checkpoint | Level | Mean FPS | Lowest second | Slow frames | Errors |
+|---|---|---|---|---|---|
+| 7 | TrainingLevel | 59.5 | 50.5 | 2 | 0 |
+| 12 | Windmill | 59.6 | 47.7 | 1 | 0 |
+| 40 | Windmill | 59.6 | 46.7 | 1 | 0 |
+| 60 | BarnInside (new) | 58.0 | 11.6 | 2 | 0 |
+| 100 | BrontoCavern | 59.5 | 44.9 | 1 | 0 |
+| 120 | PooCabin (new) | 57.6 | 6.7 | 2 | 0 |
+| 150 | Canyon | 59.7 | 49.3 | 1 | 0 |
+| 170 | HauntedHouse | 59.9 | 57.4 | 1 | 0 |
+
+Each game ran to the end, with a moving picture and a correct capture. The low seconds in the two new levels are
+first-time pipeline builds (15 and 31) on the render thread; `async_pipelines = true` removes these stops.
+
+A warp straight to the multiplayer front end (level 70) loads and draws, but skips the menu steps that set up its
+controls, so it does not answer input. On a keyboard, the multiplayer screens from the main menu take Space for A,
+E for B and W A S D; a controller works better.
+
 Still open: Setup still named `setup-linux` on macOS (4.1), and sections 3.2–3.3 and 4.
 
 ## 1. Build the game for macOS
