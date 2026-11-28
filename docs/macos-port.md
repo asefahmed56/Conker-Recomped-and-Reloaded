@@ -22,8 +22,18 @@ needs the disc.
 | 3.1 QoS | Done: game threads and the render thread at `QOS_CLASS_USER_INTERACTIVE` | `macos-arm64` |
 | Bug | Fixed: `Ticks()` called itself on x86, so `XBE_PERF` recursed forever on Linux and Windows | `macos-arm64` |
 
-Still open: the game's own link and run (needs the disc), Setup still named `setup-linux` on macOS (4.1), and
-sections 2, 3.2–3.3 and 4. Mabec-games' `tools/macos-test.sh` is the disc-to-game test for when an `.iso` is ready.
+### First test with the disc (27 November 2026)
+
+1. The USA disc built to a native arm64 `Game` in 2 minutes 8 seconds, with no errors.
+2. The game ran on MoltenVK 1.4.2 (Vulkan 1.4) at 60 FPS. The menu showed the whole room.
+3. The game closed with exit code 0. There was no crash report.
+4. The first run built 124 shader pipelines and had stops of up to 7 seconds. The next run used the saved
+   shader records: it built 1 pipeline.
+5. The log has one warning: four sound functions run the game's original code.
+6. A frame capture shows only parts of the room. The capture reads the target before the frame is complete.
+   This is a fault of the capture tool, not of the game.
+
+Still open: a longer play test, Setup still named `setup-linux` on macOS (4.1), and sections 2, 3.2–3.3 and 4.
 
 ## 1. Build the game for macOS
 
