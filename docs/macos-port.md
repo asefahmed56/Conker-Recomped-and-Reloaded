@@ -42,6 +42,15 @@ needs the disc.
 4. All stops of more than 200 ms occurred at a level load or at the first build of a shader pipeline. The game
    built 192 new pipelines in the new levels. The saved shader records prevent these stops on the next visit.
 
+### Background pipeline builds (27 November 2026)
+
+The setting `async_pipelines = true` in `settings.toml` builds new pipelines on worker threads. It is off by
+default. On two new levels, the render thread waited 2627 ms with it off and 0 ms with it on. A new object can be
+missing for a few frames the first time it appears.
+
+Note: a debug warp to a level by name (`XBE_WARP=<level>:<spawn>`) can stop on the game's missing-data screen. Warp
+to a checkpoint number instead.
+
 Still open: Setup still named `setup-linux` on macOS (4.1), and sections 2, 3.2–3.3 and 4.
 
 ## 1. Build the game for macOS
