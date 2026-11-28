@@ -33,7 +33,16 @@ needs the disc.
 6. A frame capture shows only parts of the room. The capture reads the target before the frame is complete.
    This is a fault of the capture tool, not of the game.
 
-Still open: a longer play test, Setup still named `setup-linux` on macOS (4.1), and sections 2, 3.2–3.3 and 4.
+### Play test (27 November 2026)
+
+1. The game ran for 16 minutes and closed with exit code 0. There was no crash report.
+2. The test went through 6 levels: the front end, the throne room, the windmill, the training level and the
+   training cave.
+3. The log has no new warnings and no errors.
+4. All stops of more than 200 ms occurred at a level load or at the first build of a shader pipeline. The game
+   built 192 new pipelines in the new levels. The saved shader records prevent these stops on the next visit.
+
+Still open: Setup still named `setup-linux` on macOS (4.1), and sections 2, 3.2–3.3 and 4.
 
 ## 1. Build the game for macOS
 
