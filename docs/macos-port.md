@@ -48,6 +48,10 @@ The setting `async_pipelines = true` in `settings.toml` builds new pipelines on 
 default. On two new levels, the render thread waited 2627 ms with it off and 0 ms with it on. A new object can be
 missing for a few frames the first time it appears.
 
+A 6.5-minute play test in a new level (the haunted house) with the setting on: the render thread waited 0 ms for
+42 new pipelines, the longest build took 233 ms, and the game closed with exit code 0. The 5 frames over 200 ms were
+all loads (the game start, the level, text and speech files, and the return to the front end).
+
 Note: a debug warp to a level by name (`XBE_WARP=<level>:<spawn>`) can stop on the game's missing-data screen. Warp
 to a checkpoint number instead.
 
