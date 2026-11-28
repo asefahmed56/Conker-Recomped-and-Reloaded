@@ -50,7 +50,13 @@ missing for a few frames the first time it appears.
 
 A 6.5-minute play test in a new level (the haunted house) with the setting on: the render thread waited 0 ms for
 42 new pipelines, the longest build took 233 ms, and the game closed with exit code 0. The 5 frames over 200 ms were
-all loads (the game start, the level, text and speech files, and the return to the front end).
+all loads (the game start, the level, text and speech files, and the return to the front end). The player saw no
+late or flickering objects.
+
+To check the picture in a test, capture the game window with `screencapture -x -o -l <window id>`. The window id
+comes from `CGWindowListCopyWindowInfo` for the owner `Game`. The app that runs the shell needs the Screen Recording
+permission, and macOS applies that permission only after the app restarts. The game's own frame capture
+(`XBE_CAPTURE_AFTER`) saves its targets before the frame is complete, so do not use it to check the picture.
 
 Note: a debug warp to a level by name (`XBE_WARP=<level>:<spawn>`) can stop on the game's missing-data screen. Warp
 to a checkpoint number instead.
