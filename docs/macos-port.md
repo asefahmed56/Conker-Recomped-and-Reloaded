@@ -91,7 +91,23 @@ run both decoders on each block and compare them.
 Note: a debug warp to a level by name (`XBE_WARP=<level>:<spawn>`) can stop on the game's missing-data screen. Warp
 to a checkpoint number instead.
 
-Still open: Setup still named `setup-linux` on macOS (4.1), and sections 2, 3.2–3.3 and 4.
+### Single-core mode (27 November 2026)
+
+Section 2 is done as a troubleshooting setting, off by default: `single_core = true` in `settings.toml`.
+
+1. A guest thread must hold a baton (a fair ticket lock) to run game code. Each handover orders memory, as the
+   console's one CPU did.
+2. A thread gives up the baton in host waits, in the three host locks that guest threads take, and at a kernel call
+   after 2 ms when another thread waits.
+3. A watchdog logs a thread that holds the baton for more than 1 s while others wait.
+4. On five levels, the mean frame rate was the same with the setting on and off (58 to 60 FPS). There were no
+   watchdog warnings, errors or hangs.
+
+Not done: yields at loop back-edges (2.3), because no hang showed without them, and the frame comparison in the
+headless harness (2.5), which builds only on Linux. If a player reports a rare hang or crash on a Mac, ask them
+to try `single_core = true`. If it fixes the problem, consider it as the default on ARM.
+
+Still open: Setup still named `setup-linux` on macOS (4.1), and sections 3.2–3.3 and 4.
 
 ## 1. Build the game for macOS
 
