@@ -69,9 +69,24 @@ A level load with warm shaders (the haunted house, checkpoint 170) took 766 ms. 
 | Game thread | under 1% | File reads |
 | Render thread | 54% | Idle |
 
-The loads are game code on the CPU, not file reads and not the renderer. To make them faster, replace the hot
-function with native code once its format is known, which needs reverse engineering. The house rules forbid
-changes to the compile options of the recompiled code.
+The loads are game code on the CPU, not file reads and not the renderer. The house rules forbid changes to the
+compile options of the recompiled code.
+
+The hot function is a decoder for Microsoft's LZ77+Huffman format ("Xpress Huffman"), which the [MS-XCA] Open
+Specification, section 2.2, describes:
+
+1. The game's function at 0x54AE40 decodes one block. It checks the sizes (at most 64 KB of output), builds the
+   Huffman tables from the first 256 bytes with 0x54A920, then calls the decoder at 0x54AAD0.
+2. The 256 bytes hold the code lengths of 512 symbols, 4 bits each. Symbols 0 to 255 are literal bytes; symbols
+   256 to 511 are matches with a length of at least 3.
+3. The decoder reads 16-bit words into a 32-bit bit register, and looks up the top 10 bits in a table. Longer
+   codes go to a second table.
+4. One caller in the game (at 0x4161C9) uses it.
+
+A native decoder written from the specification could replace 0x54AE40. In the sample, the decoder took about
+190 ms of a 766 ms load (about 24%). If native code is 2 to 4 times faster, a load is 90 to 140 ms shorter. These
+factors are an estimate, not a measurement. The replacement must give the same output bit for bit; a debug mode can
+run both decoders on each block and compare them.
 
 Note: a debug warp to a level by name (`XBE_WARP=<level>:<spawn>`) can stop on the game's missing-data screen. Warp
 to a checkpoint number instead.
