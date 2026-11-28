@@ -58,6 +58,21 @@ comes from `CGWindowListCopyWindowInfo` for the owner `Game`. The app that runs 
 permission, and macOS applies that permission only after the app restarts. The game's own frame capture
 (`XBE_CAPTURE_AFTER`) saves its targets before the frame is complete, so do not use it to check the picture.
 
+### Level loads (27 November 2026)
+
+A level load with warm shaders (the haunted house, checkpoint 170) took 766 ms. A 1 ms stack sample of that load:
+
+| Thread | Share | Work |
+|---|---|---|
+| Game thread | 43% | The game's recompiled code. One function, `sub_0054AAD0`, took 43% of that time. Its byte reads and bit shifts look like a decompressor, but this is not confirmed. |
+| Game thread | 17% | Waits for a frame slot at `Present` (normal frame pacing) |
+| Game thread | under 1% | File reads |
+| Render thread | 54% | Idle |
+
+The loads are game code on the CPU, not file reads and not the renderer. To make them faster, replace the hot
+function with native code once its format is known, which needs reverse engineering. The house rules forbid
+changes to the compile options of the recompiled code.
+
 Note: a debug warp to a level by name (`XBE_WARP=<level>:<spawn>`) can stop on the game's missing-data screen. Warp
 to a checkpoint number instead.
 
